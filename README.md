@@ -44,7 +44,7 @@ cd backend
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
 ```
 
-By default it uses an **H2 file database** (`backend/data/`), so nothing needs to be installed.
+By default it uses an **H2 file database** (`backend/database/`), so nothing needs to be installed.
 
 **Use MySQL instead:** edit `backend/src/main/resources/application-mysql.properties`, then run:
 
@@ -113,7 +113,7 @@ The backend is deployed as a **Docker** service (Render has no native Java runti
 3. **Environment variables**:
    | Key | Value |
    |-----|-------|
-   | `DATABASE_URL` | the Internal Database URL from step 1 |
+   | `DATABASE_URL` | *optional*: PostgreSQL URL. Leave it out to store the database as files in `/app/database` (`DB_DIR`). On the free plan that folder is reset on every restart; attach a persistent disk and set `DB_DIR` to its path to keep the data. |
    | `APP_JWT_SECRET` | a long random string (40+ characters) |
    | `APP_CORS_ALLOWED_ORIGINS` | URL(s) of the web app, comma separated, e.g. `https://j-billing-web.onrender.com` |
    (`SPRING_PROFILES_ACTIVE=prod` is already set in the Dockerfile.)

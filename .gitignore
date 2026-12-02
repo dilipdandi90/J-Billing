@@ -26,5 +26,6 @@ dist-ssr
 # Backend (Spring Boot)
 backend/target
 backend/data
+backend/database
 *.mv.db
 *.trace.db

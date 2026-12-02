@@ -1,4 +1,5 @@
 target
+database
 data
 .mvn/wrapper/*.jar
 *.log
