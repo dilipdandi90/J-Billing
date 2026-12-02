@@ -98,3 +98,28 @@ src/                           React app
 ## Mobile app (React Native)
 
 An Android and iOS app (Expo, plain JavaScript) lives in [`mobile/`](mobile/). It uses the same backend and account. See [mobile/README.md](mobile/README.md) for setup: `cd mobile && npm install && npx expo start`, then scan the QR code with Expo Go.
+
+## Deploy the backend on Render
+
+The backend is deployed as a **Docker** service (Render has no native Java runtime) with a **PostgreSQL** database. The default H2 file database would be wiped on every deploy.
+
+1. **Create the database**: Render → New → **PostgreSQL**, in the same region as the web service. After it's created, copy its **Internal Database URL**.
+2. **Create the web service**: Render → New → **Web Service** → this repo:
+   - Language: **Docker**
+   - Branch: `master`
+   - Root Directory: `backend`
+   - Dockerfile Path: `./Dockerfile`
+   - Health Check Path: `/api/public/health`
+3. **Environment variables**:
+   | Key | Value |
+   |-----|-------|
+   | `DATABASE_URL` | the Internal Database URL from step 1 |
+   | `APP_JWT_SECRET` | a long random string (40+ characters) |
+   | `APP_CORS_ALLOWED_ORIGINS` | URL(s) of the web app, comma separated, e.g. `https://j-billing-web.onrender.com` |
+   (`SPRING_PROFILES_ACTIVE=prod` is already set in the Dockerfile.)
+4. Deploy, then open `https://<your-service>.onrender.com/api/public/health`. It should return `{"status":"UP"}`.
+5. Point the apps at it:
+   - Web: build with `VITE_API_URL=https://<your-service>.onrender.com/api`
+   - Mobile: More → Server → `https://<your-service>.onrender.com`
+
+Note: the free instance sleeps after 15 minutes without traffic, and the first request after that takes about a minute.

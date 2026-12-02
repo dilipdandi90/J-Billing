@@ -19,7 +19,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     @Query("""
             select c from Customer c
             where c.user.id = :userId
-              and (:q is null or :q = ''
+              and (:q = ''
                    or lower(c.name) like lower(concat('%', :q, '%'))
                    or c.mobile like concat('%', :q, '%'))
             order by c.name asc

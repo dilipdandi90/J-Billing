@@ -27,13 +27,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     @Query("""
             select i from Invoice i
             where i.user.id = :userId
-              and (:q is null or :q = ''
+              and (:q = ''
                    or lower(i.invoiceNumber) like lower(concat('%', :q, '%'))
                    or lower(i.customerName) like lower(concat('%', :q, '%'))
                    or i.customerMobile like concat('%', :q, '%'))
-              and (:status is null or :status = '' or i.status = :status)
-              and (:from is null or i.invoiceDate >= :from)
-              and (:to is null or i.invoiceDate <= :to)
+              and (:status = '' or i.status = :status)
+              and i.invoiceDate >= :from
+              and i.invoiceDate <= :to
             order by i.invoiceDate desc, i.id desc
             """)
     List<Invoice> search(@Param("userId") Long userId,

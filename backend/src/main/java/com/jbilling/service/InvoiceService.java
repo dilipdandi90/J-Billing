@@ -46,7 +46,13 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public List<InvoiceSummary> search(Long userId, String q, String status, LocalDate from, LocalDate to) {
-        return invoices.search(userId, q, status, from, to).stream().map(InvoiceSummary::of).toList();
+        // Never pass nulls into the query: PostgreSQL cannot infer the type of a null parameter
+        return invoices.search(userId,
+                        q == null ? "" : q.trim(),
+                        status == null ? "" : status,
+                        from == null ? LocalDate.of(1900, 1, 1) : from,
+                        to == null ? LocalDate.of(9999, 12, 31) : to)
+                .stream().map(InvoiceSummary::of).toList();
     }
 
     @Transactional

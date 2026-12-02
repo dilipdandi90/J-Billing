@@ -28,7 +28,7 @@ public class CustomerController {
 
     @GetMapping
     public List<Customer> list(@RequestParam(required = false) String q) {
-        return customers.search(CurrentUser.id(), q == null ? null : q.trim());
+        return customers.search(CurrentUser.id(), q == null ? "" : q.trim());
     }
 
     @GetMapping("/{id}")

@@ -38,12 +38,12 @@ public class ShopProfile {
 
     /** Logo stored as a data URL (base64). */
 
-    @Column(columnDefinition = "LONGTEXT")
+    @Column(length = 2_000_000) // large text on every DB (H2, MySQL, PostgreSQL)
     private String logo;
 
     /** Authorised signature image as a data URL (optional). */
 
-    @Column(columnDefinition = "LONGTEXT")
+    @Column(length = 2_000_000) // large text on every DB (H2, MySQL, PostgreSQL)
     private String signature;
 
     // Bank details (optional, printed on invoice)
