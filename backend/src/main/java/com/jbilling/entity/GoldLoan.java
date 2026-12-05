@@ -86,4 +86,8 @@ public class GoldLoan {
     /** Calculated balance (not stored), filled by LoanService before returning the loan. */
     @Transient
     private Object summary;
+
+    /** Month-by-month interest (filled when one loan is opened, not stored). */
+    @Transient
+    private Object schedule;
 }

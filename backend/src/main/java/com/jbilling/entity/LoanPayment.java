@@ -29,6 +29,8 @@ public class LoanPayment {
     private BigDecimal amount = BigDecimal.ZERO;
     private BigDecimal interestPart = BigDecimal.ZERO;
     private BigDecimal principalPart = BigDecimal.ZERO;
+    /** What a PAYMENT is for: null/AUTO = interest first then loan, INTEREST = interest only, PRINCIPAL = reduce the loan amount. */
+    private String applyTo;
     private String mode = "CASH";
     @Column(length = 500)
     private String note;

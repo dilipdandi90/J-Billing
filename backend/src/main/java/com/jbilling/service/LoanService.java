@@ -44,7 +44,7 @@ public class LoanService {
                             Integer reminderDays, String notes) {
     }
 
-    public record PaymentInput(String type, BigDecimal amount, LocalDate date, String mode, String note) {
+    public record PaymentInput(String type, BigDecimal amount, LocalDate date, String mode, String note, String applyTo) {
     }
 
     public record CloseInput(LocalDate date, BigDecimal waiver, String mode, String note) {
@@ -124,6 +124,7 @@ public class LoanService {
         l.getItems().size();
         l.getPayments().size();
         l.setSummary(LoanCalculator.summarize(l, LocalDate.now(), true));
+        l.setSchedule(LoanCalculator.schedule(l, LocalDate.now()));
         return l;
     }
 
@@ -174,10 +175,23 @@ public class LoanService {
         String type = "TOPUP".equalsIgnoreCase(in.type()) ? "TOPUP" : "PAYMENT";
         LocalDate date = in.date() == null ? LocalDate.now() : in.date();
         if (date.isBefore(l.getStartDate())) throw ApiException.bad("Date is before the loan start date");
+        String applyTo = null;
         if ("PAYMENT".equals(type)) {
-            BigDecimal due = LoanCalculator.summarize(l, date, false).totalDue();
+            LoanCalculator.Summary at = LoanCalculator.summarize(l, date, false);
+            BigDecimal due = at.totalDue();
             if (amount.compareTo(due) > 0) {
                 throw ApiException.bad("Payment is more than the amount due (" + due + "). Use Close Loan to settle it.");
+            }
+            if ("INTEREST".equalsIgnoreCase(in.applyTo())) {
+                applyTo = "INTEREST";
+                if (amount.compareTo(at.interestDue()) > 0) {
+                    throw ApiException.bad("Interest pending is only " + at.interestDue() + ". Use Part payment to reduce the loan.");
+                }
+            } else if ("PRINCIPAL".equalsIgnoreCase(in.applyTo())) {
+                applyTo = "PRINCIPAL";
+                if (amount.compareTo(at.principalOutstanding()) >= 0) {
+                    throw ApiException.bad("Part payment must be less than the loan amount (" + at.principalOutstanding() + "). Use Close Loan to settle it.");
+                }
             }
         }
         LoanPayment p = new LoanPayment();
@@ -187,6 +201,7 @@ public class LoanService {
         p.setPaymentDate(date);
         p.setMode(blankTo(in.mode(), "CASH"));
         p.setNote(in.note());
+        p.setApplyTo(applyTo);
         l.getPayments().add(p);
         LoanCalculator.allocate(l);
         l.setUpdatedAt(LocalDateTime.now());

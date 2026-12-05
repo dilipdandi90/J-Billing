@@ -97,8 +97,15 @@ public final class LoanCalculator {
                 i += extra;
                 charged += extra;
             }
-            double ip = Math.min(amt, i);
-            double pp = Math.min(amt - ip, p);
+            double ip, pp;
+            if ("PRINCIPAL".equals(e.getApplyTo())) {
+                // part payment: reduces the loan amount; pending interest stays due
+                pp = Math.min(amt, p);
+                ip = Math.min(amt - pp, i);
+            } else {
+                ip = Math.min(amt, i);
+                pp = Math.min(amt - ip, p);
+            }
             if ("CLOSE".equals(e.getType())) {
                 // waiver given at closing reduces what was owed; whatever is left is treated as paid off
                 ip = Math.min(i, amt);
@@ -147,6 +154,41 @@ public final class LoanCalculator {
                 active && due != null && daysToDue < 0,
                 active && due != null && daysToDue >= 0 && daysToDue <= remind,
                 value > 0 ? BigDecimal.valueOf(p * 100 / value).setScale(1, RoundingMode.HALF_UP) : BigDecimal.ZERO);
+    }
+
+    /** One month of the loan in the month-by-month interest table. */
+    public record Month(int no, LocalDate from, LocalDate to, BigDecimal principal, BigDecimal interest,
+                        BigDecimal paid, BigDecimal pending, String status) {   // PAID, PART, DUE, RUNNING
+    }
+
+    /**
+     * Interest month by month from the start date up to the running month (or the closing date).
+     * Interest received so far is matched to the oldest months first.
+     */
+    public static List<Month> schedule(GoldLoan loan, LocalDate today) {
+        LocalDate start = loan.getStartDate() == null ? today : loan.getStartDate();
+        boolean closed = !"ACTIVE".equals(loan.getStatus()) && loan.getClosedDate() != null;
+        LocalDate last = closed ? loan.getClosedDate() : today;
+        double interestPaid = nz(summarize(loan, today, false).interestPaid());
+        List<Month> out = new ArrayList<>();
+        double before = 0;
+        for (int k = 0; k < 240; k++) {
+            LocalDate from = start.plusMonths(k);
+            if (k > 0 && !from.isBefore(last) && (closed || from.isAfter(last))) break;
+            LocalDate to = start.plusMonths(k + 1);
+            if (closed && to.isAfter(last)) to = last;
+            if (!to.isAfter(from)) break;
+            double cum = nz(summarize(loan, to, false).totalInterest());
+            double inMonth = Math.max(0, cum - before);
+            before = cum;
+            double paidHere = Math.min(interestPaid, inMonth);
+            interestPaid -= paidHere;
+            double pending = inMonth - paidHere;
+            String status = pending < 0.5 ? "PAID" : to.isAfter(today) ? "RUNNING" : paidHere >= 0.5 ? "PART" : "DUE";
+            out.add(new Month(k + 1, from, to, summarize(loan, from, false).principalOutstanding(),
+                    money(inMonth), money(paidHere), money(Math.max(0, pending)), status));
+        }
+        return out;
     }
 
     private static boolean applyMinimumAtClose(GoldLoan loan, LocalDate start, LocalDate closeDate) {
