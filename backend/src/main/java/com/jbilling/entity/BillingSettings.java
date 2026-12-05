@@ -60,13 +60,15 @@ public class BillingSettings {
     private String invoicePrefix = "INV-";
     private Long nextInvoiceNumber = 1L;
     private boolean roundOff = true;
-    /** royal, classic, modern, minimal */
+    /** royal, classic, modern, minimal, thermal (80 mm slip) */
     private String template = "royal";
     private String accentColor = "#b8860b";
     private String currencySymbol = "₹";
     private boolean showHuid = true;
     private boolean showBankDetails = true;
     private boolean showSignature = true;
+    @Column(columnDefinition = "boolean default true")
+    private boolean showCustomerSignature = true;
     private boolean showAmountInWords = true;
     private boolean enableOldGoldExchange = true;
     private String invoiceTitle = "TAX INVOICE";
@@ -78,4 +80,27 @@ public class BillingSettings {
             + "4. Subject to local jurisdiction.";
 
     private String footerNote = "Thank you for shopping with us! Visit again.";
+
+    // ---- Gold loan (Girvi / Kalam) defaults: copied into each new loan, editable per loan ----
+    private String loanPrefix = "GL-";
+    private Long nextLoanNumber = 1L;
+    private BigDecimal loanInterestRate = new BigDecimal("2");
+    /** MONTH or YEAR */
+    private String loanRatePeriod = "MONTH";
+    /** SIMPLE, COMPOUND_MONTHLY, COMPOUND_YEARLY */
+    private String loanInterestType = "SIMPLE";
+    /** DAILY (exact days), HALF_MONTH (part month = half / full), FULL_MONTH (part month = full month) */
+    private String loanInterestBasis = "DAILY";
+    private Integer loanMinMonths = 1;
+    private Integer loanTenureMonths = 12;
+    /** Max loan as % of gold value (shown as a guide when creating a loan). */
+    private BigDecimal loanLtvPercent = new BigDecimal("75");
+    /** Remind this many days before the due date. */
+    private Integer loanReminderDays = 7;
+
+    @Column(length = 2000)
+    private String loanTerms = "1. Interest is charged monthly at the agreed rate until the loan is closed.\n"
+            + "2. Pledged ornaments are returned only on full payment of principal and interest.\n"
+            + "3. If the loan is not renewed or closed by the due date, the shop may sell the pledged ornaments after notice.\n"
+            + "4. Bring this receipt and ID proof when closing the loan.";
 }

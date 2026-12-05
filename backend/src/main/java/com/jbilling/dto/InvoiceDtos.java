@@ -34,7 +34,8 @@ public final class InvoiceDtos {
             String makingType,
             BigDecimal makingValue,
             BigDecimal stoneCharges,
-            BigDecimal hallmarkCharges) {
+            BigDecimal hallmarkCharges,
+            Long stockItemId) {
     }
 
     public record ExchangeInput(
@@ -59,5 +60,8 @@ public final class InvoiceDtos {
     }
 
     public record PaymentRequest(BigDecimal amount, String mode) {
+    }
+
+    public record SignatureRequest(String signature) {
     }
 }

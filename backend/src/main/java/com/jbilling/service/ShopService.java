@@ -51,11 +51,25 @@ public class ShopService {
 
     @Transactional
     public BillingSettings settings(Long userId) {
-        return settingsRepo.findByUserId(userId).orElseGet(() -> {
+        return settingsRepo.findByUserId(userId).map(ShopService::fillMissingDefaults).orElseGet(() -> {
             BillingSettings s = new BillingSettings();
             s.setUser(user(userId));
             return settingsRepo.save(s);
         });
+    }
+
+    /** Settings saved by an older version have no value for newer options: give them the defaults. */
+    private static BillingSettings fillMissingDefaults(BillingSettings s) {
+        org.springframework.beans.BeanWrapper target = new org.springframework.beans.BeanWrapperImpl(s);
+        org.springframework.beans.BeanWrapper defaults = new org.springframework.beans.BeanWrapperImpl(new BillingSettings());
+        for (java.beans.PropertyDescriptor pd : target.getPropertyDescriptors()) {
+            String name = pd.getName();
+            if (name.equals("user") || name.equals("id") || !target.isWritableProperty(name)) continue;
+            if (target.getPropertyValue(name) == null && defaults.getPropertyValue(name) != null) {
+                target.setPropertyValue(name, defaults.getPropertyValue(name));
+            }
+        }
+        return s;
     }
 
     @Transactional

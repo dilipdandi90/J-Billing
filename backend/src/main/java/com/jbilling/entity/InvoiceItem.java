@@ -43,4 +43,7 @@ public class InvoiceItem {
     private BigDecimal stoneCharges = BigDecimal.ZERO;
     private BigDecimal hallmarkCharges = BigDecimal.ZERO;
     private BigDecimal amount = BigDecimal.ZERO;
+
+    /** Stock line this item was sold from (stock is reduced on save, restored on edit/delete). */
+    private Long stockItemId;
 }

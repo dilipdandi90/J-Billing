@@ -55,6 +55,11 @@ public class InvoiceController {
         return invoices.addPayment(CurrentUser.id(), id, req);
     }
 
+    @PutMapping("/invoices/{id}/signature")
+    public Invoice signature(@PathVariable Long id, @RequestBody com.jbilling.dto.InvoiceDtos.SignatureRequest req) {
+        return invoices.setSignature(CurrentUser.id(), id, req.signature());
+    }
+
     @DeleteMapping("/invoices/{id}")
     public Map<String, String> delete(@PathVariable Long id) {
         invoices.delete(CurrentUser.id(), id);

@@ -113,7 +113,9 @@ The backend is deployed as a **Docker** service (Render has no native Java runti
 3. **Environment variables**:
    | Key | Value |
    |-----|-------|
-   | `DATABASE_URL` | *optional*: PostgreSQL URL. Leave it out to store the database as files in `/app/database` (`DB_DIR`). On the free plan that folder is reset on every restart; attach a persistent disk and set `DB_DIR` to its path to keep the data. |
+   | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | **MySQL** (recommended): your database details. Optional `DB_PARAMS`, e.g. `sslMode=REQUIRED` if your host needs SSL. |
+   | `DATABASE_URL` | *alternative*: one URL, `mysql://user:password@host:3306/dbname` (or `postgresql://…`). Special characters in the password must be URL-encoded (`@` → `%40`, `#` → `%23`). |
+   | *(neither)* | Database is stored as files in `/app/database` (`DB_DIR`). **On the free plan this is wiped on every restart**, so use it for testing only. |
    | `APP_JWT_SECRET` | a long random string (40+ characters) |
    | `APP_CORS_ALLOWED_ORIGINS` | URL(s) of the web app, comma separated, e.g. `https://j-billing-web.onrender.com` |
    (`SPRING_PROFILES_ACTIVE=prod` is already set in the Dockerfile.)

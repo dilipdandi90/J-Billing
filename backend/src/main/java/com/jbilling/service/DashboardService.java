@@ -16,10 +16,14 @@ public class DashboardService {
 
     private final InvoiceRepository invoices;
     private final CustomerRepository customers;
+    private final LoanService loans;
+    private final StockService stock;
 
-    public DashboardService(InvoiceRepository invoices, CustomerRepository customers) {
+    public DashboardService(InvoiceRepository invoices, CustomerRepository customers, LoanService loans, StockService stock) {
         this.invoices = invoices;
         this.customers = customers;
+        this.loans = loans;
+        this.stock = stock;
     }
 
     @Transactional(readOnly = true)
@@ -83,6 +87,8 @@ public class DashboardService {
         out.put("totalCustomers", customers.countByUserId(userId));
         out.put("last7Days", chart);
         out.put("recent", recent);
+        out.put("loans", loans.stats(userId));
+        out.put("stock", stock.summary(userId));
         return out;
     }
 }

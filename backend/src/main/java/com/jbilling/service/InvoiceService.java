@@ -24,11 +24,13 @@ public class InvoiceService {
     private final InvoiceRepository invoices;
     private final CustomerRepository customers;
     private final ShopService shop;
+    private final StockService stock;
 
-    public InvoiceService(InvoiceRepository invoices, CustomerRepository customers, ShopService shop) {
+    public InvoiceService(InvoiceRepository invoices, CustomerRepository customers, ShopService shop, StockService stock) {
         this.invoices = invoices;
         this.customers = customers;
         this.shop = shop;
+        this.stock = stock;
     }
 
     /** Lightweight row for the invoice list. */
@@ -97,14 +99,17 @@ public class InvoiceService {
         ensureShareToken(inv);
         apply(userId, inv, req, s);
         invoices.save(inv);
+        stock.applySale(userId, inv);
         return inv;
     }
 
     @Transactional
     public Invoice update(Long userId, Long id, InvoiceRequest req) {
         Invoice inv = invoices.findByIdAndUserId(id, userId).orElseThrow(() -> ApiException.notFound("Invoice"));
+        stock.reverseSale(userId, inv, "Bill edited");
         apply(userId, inv, req, shop.settings(userId));
         inv.setUpdatedAt(LocalDateTime.now());
+        stock.applySale(userId, inv);
         return inv;
     }
 
@@ -126,8 +131,21 @@ public class InvoiceService {
     }
 
     @Transactional
+    public Invoice setSignature(Long userId, Long id, String signature) {
+        Invoice inv = get(userId, id);
+        boolean clear = signature == null || signature.isBlank();
+        if (!clear && (!signature.startsWith("data:image/") || signature.length() > 1_900_000)) {
+            throw ApiException.bad("Invalid signature image");
+        }
+        inv.setCustomerSignature(clear ? null : signature);
+        inv.setSignedAt(clear ? null : LocalDateTime.now());
+        return inv;
+    }
+
+    @Transactional
     public void delete(Long userId, Long id) {
         Invoice inv = invoices.findByIdAndUserId(id, userId).orElseThrow(() -> ApiException.notFound("Invoice"));
+        stock.reverseSale(userId, inv, "Bill deleted");
         invoices.delete(inv);
     }
 
@@ -148,6 +166,7 @@ public class InvoiceService {
             it.setPurity(in.purity());
             it.setHsn(blankTo(in.hsn(), "SILVER".equals(it.getMetal()) ? s.getSilverHsn() : s.getGoldHsn()));
             it.setHuid(in.huid());
+            it.setStockItemId(in.stockItemId());
             it.setPieces(in.pieces() == null || in.pieces() < 1 ? 1 : in.pieces());
 
             BigDecimal gross = weight(in.grossWeight());

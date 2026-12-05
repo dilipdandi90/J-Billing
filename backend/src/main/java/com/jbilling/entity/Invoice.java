@@ -73,6 +73,11 @@ public class Invoice {
     @Column(length = 1000)
     private String notes;
 
+    /** Customer signature captured on the phone (PNG data URL). */
+    @Column(length = 2_000_000)
+    private String customerSignature;
+    private LocalDateTime signedAt;
+
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt = LocalDateTime.now();
 }
