@@ -6,9 +6,11 @@ export const num = (v) => {
   return Number.isFinite(n) ? n : 0
 }
 
-export const money = (v, symbol = '₹') => `${symbol}${inr.format(num(v))}`
+// Amounts: no ".00" for whole rupees (₹1,250); paise only when there are some (₹1,250.50)
+const amt = (v) => { const n = Math.round(num(v) * 100) / 100; return Number.isInteger(n) ? inr0.format(n) : inr.format(n) }
+export const money = (v, symbol = '₹') => `${symbol}${amt(v)}`
 export const money0 = (v, symbol = '₹') => `${symbol}${inr0.format(num(v))}`
-export const plain = (v) => inr.format(num(v))
+export const plain = (v) => amt(v)
 export const grams = (v) => `${num(v).toFixed(3)} g`
 
 export const fmtDate = (d) => {
