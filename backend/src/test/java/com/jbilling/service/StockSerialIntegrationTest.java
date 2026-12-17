@@ -100,7 +100,7 @@ class StockSerialIntegrationTest {
                         BigDecimal.ZERO, new BigDecimal("45"),
                         ring.getId(), unit42.id(), "RNG-0042"
                 )),
-                List.of(), BigDecimal.ZERO, "CGST_SGST", "CASH", null, null
+                List.of(), BigDecimal.ZERO, "CGST_SGST", "CASH", null, null, null
         );
         Invoice inv = invoices.create(u.getId(), billReq);
         assertEquals(1, inv.getItems().size());

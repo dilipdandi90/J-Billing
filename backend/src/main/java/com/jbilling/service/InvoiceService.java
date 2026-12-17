@@ -132,13 +132,26 @@ public class InvoiceService {
 
     @Transactional
     public Invoice setSignature(Long userId, Long id, String signature) {
+        return setSignature(userId, id, signature, "CUSTOMER", false);
+    }
+
+    @Transactional
+    public Invoice setSignature(Long userId, Long id, String signature, String type, boolean saveAsDefault) {
         Invoice inv = get(userId, id);
         boolean clear = signature == null || signature.isBlank();
         if (!clear && (!signature.startsWith("data:image/") || signature.length() > 1_900_000)) {
             throw ApiException.bad("Invalid signature image");
         }
-        inv.setCustomerSignature(clear ? null : signature);
-        inv.setSignedAt(clear ? null : LocalDateTime.now());
+        if ("OWNER".equalsIgnoreCase(type)) {
+            inv.setOwnerSignature(clear ? null : signature);
+            inv.setOwnerSignedAt(clear ? null : LocalDateTime.now());
+            if (!clear && saveAsDefault) {
+                shop.profile(userId).setSignature(signature);
+            }
+        } else {
+            inv.setCustomerSignature(clear ? null : signature);
+            inv.setSignedAt(clear ? null : LocalDateTime.now());
+        }
         return inv;
     }
 
@@ -269,6 +282,13 @@ public class InvoiceService {
         BigDecimal paid = req.amountPaid() == null ? inv.getGrandTotal() : money(req.amountPaid());
         inv.setAmountPaid(paid.max(BigDecimal.ZERO).min(inv.getGrandTotal().max(BigDecimal.ZERO)));
         inv.setNotes(req.notes());
+        if (req.ownerSignature() != null && !req.ownerSignature().isBlank()) {
+            if (!req.ownerSignature().startsWith("data:image/") || req.ownerSignature().length() > 1_900_000) {
+                throw ApiException.bad("Invalid owner signature image");
+            }
+            inv.setOwnerSignature(req.ownerSignature());
+            inv.setOwnerSignedAt(LocalDateTime.now());
+        }
         updatePaymentStatus(inv);
     }
 

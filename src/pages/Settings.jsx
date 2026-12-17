@@ -161,7 +161,7 @@ function SettingsForm() {
                     <Segmented className="w-full" value={String(s.rateUpdateIntervalMinutes || '60')} onChange={(v) => val('rateUpdateIntervalMinutes', num(v))}
                       options={[{ value: '60', label: 'Every 1 hr' }, { value: '15', label: '15 min' }, { value: '1', label: '1 min' }]} />
                   </div>
-                  <Input label="Local market adjustment (%)" type="number" step="0.1" suffix="%" value={s.marketPremiumPercent ?? 0} onChange={set('marketPremiumPercent')} hint="Optional spread / duty added to international spot price." />
+                  <Input label="Local market adjustment (%)" type="number" step="0.1" suffix="%" value={s.marketPremiumPercent ?? 17} onChange={set('marketPremiumPercent')} hint="Added to international spot price (17% matches India retail rate)." />
                 </div>
               )}
             </div>

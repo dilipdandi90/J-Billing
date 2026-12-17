@@ -73,6 +73,11 @@ public class Invoice {
     @Column(length = 1000)
     private String notes;
 
+    /** Owner / shop signature for this bill (PNG data URL). */
+    @Column(length = 2_000_000)
+    private String ownerSignature;
+    private LocalDateTime ownerSignedAt;
+
     /** Customer signature captured on the phone (PNG data URL). */
     @Column(length = 2_000_000)
     private String customerSignature;

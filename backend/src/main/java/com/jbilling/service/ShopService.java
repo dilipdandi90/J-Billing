@@ -76,6 +76,13 @@ public class ShopService {
     @Transactional
     public BillingSettings updateSettings(Long userId, BillingSettings input) {
         BillingSettings s = settings(userId);
+        BigDecimal prev24 = s.getGold24Rate();
+        BigDecimal prev22 = s.getGold22Rate();
+        BigDecimal prev18 = s.getGold18Rate();
+        BigDecimal prev14 = s.getGold14Rate();
+        BigDecimal prevAg = s.getSilverRate();
+        BigDecimal prevPt = s.getPlatinumRate();
+
         BeanUtils.copyProperties(input, s, "id", "user", "ratesUpdatedAt");
         if (s.getNextInvoiceNumber() == null || s.getNextInvoiceNumber() < 1) {
             s.setNextInvoiceNumber(1L);
@@ -86,13 +93,24 @@ public class ShopService {
         } else if (s.getRateUpdateIntervalMinutes() > 1440) {
             s.setRateUpdateIntervalMinutes(1440);
         }
-        if (s.getMarketPremiumPercent() == null) s.setMarketPremiumPercent(BigDecimal.ZERO);
+        if (s.getMarketPremiumPercent() == null) s.setMarketPremiumPercent(new BigDecimal("17"));
         if (s.getGold24Rate() != null && s.getGold24Rate().signum() > 0
                 && (s.getGold22Rate() == null || s.getGold22Rate().signum() <= 0)) {
             applyGold24Rates(s, s.getGold24Rate());
         }
-        s.setRatesUpdatedAt(LocalDateTime.now());
+        boolean ratesChanged = !eq(prev24, s.getGold24Rate()) || !eq(prev22, s.getGold22Rate())
+                || !eq(prev18, s.getGold18Rate()) || !eq(prev14, s.getGold14Rate())
+                || !eq(prevAg, s.getSilverRate()) || !eq(prevPt, s.getPlatinumRate());
+        if (ratesChanged) {
+            s.setRatesUpdatedAt(LocalDateTime.now());
+        }
         return s;
+    }
+
+    private static boolean eq(BigDecimal a, BigDecimal b) {
+        if (a == null && b == null) return true;
+        if (a == null || b == null) return false;
+        return a.compareTo(b) == 0;
     }
 
     /** Update the owner's custom lists (item types, silver purities). Only keys present are changed. */

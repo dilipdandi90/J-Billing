@@ -98,5 +98,12 @@ class MarketRateServiceTest {
         Map<String, Object> shopView = (Map<String, Object>) overview.get("shop");
         long secLeft = ((Number) shopView.get("secondsUntilNextUpdate")).longValue();
         assertTrue(secLeft > 3500 && secLeft <= 3600);
+
+        // Brand-new shop syncs immediately with default India market adjustment (17%) without waiting 1 hour
+        User freshUser = createUser("8880003333");
+        marketRates.getLiveOverview(freshUser.getId(), false);
+        BillingSettings freshSynced = settingsRepo.findByUserId(freshUser.getId()).orElseThrow();
+        assertEquals(0, new BigDecimal("11700").compareTo(freshSynced.getGold24Rate()));
+        assertEquals(0, new BigDecimal("10717").compareTo(freshSynced.getGold22Rate()));
     }
 }

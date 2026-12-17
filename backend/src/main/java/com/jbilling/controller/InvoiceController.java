@@ -57,7 +57,12 @@ public class InvoiceController {
 
     @PutMapping("/invoices/{id}/signature")
     public Invoice signature(@PathVariable Long id, @RequestBody com.jbilling.dto.InvoiceDtos.SignatureRequest req) {
-        return invoices.setSignature(CurrentUser.id(), id, req.signature());
+        return invoices.setSignature(CurrentUser.id(), id, req.signature(), req.type(), Boolean.TRUE.equals(req.saveAsDefault()));
+    }
+
+    @PutMapping("/invoices/{id}/owner-signature")
+    public Invoice ownerSignature(@PathVariable Long id, @RequestBody com.jbilling.dto.InvoiceDtos.SignatureRequest req) {
+        return invoices.setSignature(CurrentUser.id(), id, req.signature(), "OWNER", Boolean.TRUE.equals(req.saveAsDefault()));
     }
 
     @DeleteMapping("/invoices/{id}")

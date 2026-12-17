@@ -58,12 +58,13 @@ public final class InvoiceDtos {
             String gstType,
             String paymentMode,
             BigDecimal amountPaid,
-            String notes) {
+            String notes,
+            String ownerSignature) {
     }
 
     public record PaymentRequest(BigDecimal amount, String mode) {
     }
 
-    public record SignatureRequest(String signature) {
+    public record SignatureRequest(String signature, String type, Boolean saveAsDefault) {
     }
 }

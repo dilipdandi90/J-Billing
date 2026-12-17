@@ -63,6 +63,42 @@ export function formatCountdown(seconds) {
   return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`
 }
 
+/** Direct live market fallback if the backend /rates/live endpoint is unavailable or un-deployed. */
+export async function fetchLiveMarketDirect(premiumPercent = 0) {
+  const [xauRes, xagRes, fxRes] = await Promise.all([
+    fetch('https://api.gold-api.com/price/XAU'),
+    fetch('https://api.gold-api.com/price/XAG').catch(() => null),
+    fetch('https://open.er-api.com/v6/latest/USD').catch(() => null),
+  ])
+  if (!xauRes?.ok) throw new Error('Live gold price unavailable')
+  const xau = await xauRes.json()
+  const xauUsd = num(xau?.price)
+  if (xauUsd <= 0) throw new Error('Invalid live gold price')
+
+  let usdInr = 0
+  if (fxRes?.ok) {
+    const fx = await fxRes.json()
+    usdInr = num(fx?.rates?.INR)
+  }
+  if (usdInr <= 0) {
+    const fx2Res = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR')
+    if (fx2Res.ok) usdInr = num((await fx2Res.json())?.rates?.INR)
+  }
+  if (usdInr <= 0) throw new Error('USD/INR rate unavailable')
+
+  const TROY_OZ = 31.1034768
+  const mult = 1 + num(premiumPercent) / 100
+  const gold24Rate = Math.round(((xauUsd * usdInr) / TROY_OZ) * mult)
+  const derived = deriveGoldRates(gold24Rate)
+
+  let silverRate = null
+  if (xagRes?.ok) {
+    const xagUsd = num((await xagRes.json())?.price)
+    if (xagUsd > 0) silverRate = r2(((xagUsd * usdInr) / TROY_OZ) * mult)
+  }
+  return { gold24Rate, ...derived, silverRate, xauUsd, usdInr, fetchedAt: new Date().toISOString() }
+}
+
 /** Rate per gram for a metal + purity from today's rates in settings. */
 export function rateFor(settings, metal, purity) {
   if (!settings) return 0

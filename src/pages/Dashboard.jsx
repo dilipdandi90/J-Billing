@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowUpRight, CalendarDays, Coins, FilePlus2, IndianRupee, Pencil, ReceiptText, RefreshCw, TrendingUp, Users, Wallet, AlertCircle,
 } from 'lucide-react'
 import { api } from '../lib/api'
-import { deriveGoldRates, formatCountdown } from '../lib/calc'
+import { deriveGoldRates, fetchLiveMarketDirect, formatCountdown } from '../lib/calc'
 import { fmtDate, fmtDateTime, money, money0, num } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -81,7 +81,7 @@ function RatesModal({ onClose, live, onSynced }) {
     gold14Rate: settings?.gold14Rate, silverRate: settings?.silverRate, platinumRate: settings?.platinumRate,
     autoSyncRates: settings?.autoSyncRates !== false,
     rateUpdateIntervalMinutes: String(settings?.rateUpdateIntervalMinutes ?? 60),
-    marketPremiumPercent: settings?.marketPremiumPercent ?? 0,
+    marketPremiumPercent: settings?.marketPremiumPercent ?? 17,
   }))
   const [autoCalc, setAutoCalc] = useState(true)
   const [syncing, setSyncing] = useState(false)
@@ -206,6 +206,8 @@ function RatesModal({ onClose, live, onSynced }) {
 
 export default function Dashboard() {
   const { user, profile, settings, setSettings, profileComplete } = useAuth()
+  const settingsRef = useRef(settings)
+  useEffect(() => { settingsRef.current = settings }, [settings])
   const toast = useToast()
   const navigate = useNavigate()
   const [data, setData] = useState(null)
@@ -214,13 +216,51 @@ export default function Dashboard() {
   const [error, setError] = useState('')
   const [ratesOpen, setRatesOpen] = useState(false)
 
+  const applyDirectMarket = useCallback(async (forceApply = false) => {
+    const cur = settingsRef.current
+    const market = await fetchLiveMarketDirect(cur?.marketPremiumPercent ?? 17)
+    const intervalMin = Math.max(1, num(cur?.rateUpdateIntervalMinutes) || 60)
+    const autoSync = cur?.autoSyncRates !== false
+    const isDefault7k = num(cur?.gold24Rate) === 7800 && num(cur?.gold22Rate) === 7150
+    const updatedMs = cur?.ratesUpdatedAt ? new Date(cur.ratesUpdatedAt).getTime() : 0
+    const due = forceApply || (autoSync && (isDefault7k || !updatedMs || Date.now() - updatedMs >= intervalMin * 60_000))
+
+    let activeSettings = cur
+    if (due) {
+      const patch = {
+        gold24Rate: market.gold24Rate,
+        gold22Rate: market.gold22Rate,
+        gold18Rate: market.gold18Rate,
+        gold14Rate: market.gold14Rate,
+        ...(market.silverRate ? { silverRate: market.silverRate } : {}),
+      }
+      try {
+        activeSettings = await api.patch('/settings/rates', patch)
+        setSettings(activeSettings)
+      } catch { /* ignore */ }
+    }
+    const baseMs = activeSettings?.ratesUpdatedAt ? new Date(activeSettings.ratesUpdatedAt).getTime() : Date.now()
+    const secLeft = autoSync ? Math.max(0, Math.round((baseMs + intervalMin * 60_000 - Date.now()) / 1000)) : 0
+    const overview = {
+      market,
+      shop: { ...activeSettings, autoSyncRates: autoSync, secondsUntilNextUpdate: secLeft },
+      settings: activeSettings,
+    }
+    setLive(overview)
+    return overview
+  }, [setSettings])
+
   const loadLive = useCallback(async () => {
     try {
       const res = await api.get('/rates/live')
-      setLive(res)
-      if (res?.settings) setSettings(res.settings)
-    } catch { /* ignore */ }
-  }, [setSettings])
+      if (res?.market?.gold24Rate) {
+        setLive(res)
+        if (res?.settings) setSettings(res.settings)
+        return
+      }
+    } catch { /* fallback to direct market feed */ }
+    try { await applyDirectMarket(false) } catch { /* ignore */ }
+  }, [applyDirectMarket, setSettings])
 
   useEffect(() => {
     let alive = true
@@ -228,21 +268,32 @@ export default function Dashboard() {
     const refreshLive = () => {
       api.get('/rates/live').then((res) => {
         if (!alive) return
-        setLive(res)
-        if (res?.settings) setSettings(res.settings)
-      }).catch(() => {})
+        if (res?.market?.gold24Rate) {
+          setLive(res)
+          if (res?.settings) setSettings(res.settings)
+          return
+        }
+        applyDirectMarket(false).catch(() => {})
+      }).catch(() => {
+        if (alive) applyDirectMarket(false).catch(() => {})
+      })
     }
     refreshLive()
     const id = setInterval(refreshLive, 60_000)
     return () => { alive = false; clearInterval(id) }
-  }, [setSettings])
+  }, [applyDirectMarket, setSettings])
 
   const syncNow = async () => {
     setSyncing(true)
     try {
-      const res = await api.post('/rates/sync-now', {})
-      setLive(res)
-      if (res?.settings) setSettings(res.settings)
+      let res
+      try {
+        res = await api.post('/rates/sync-now', {})
+        setLive(res)
+        if (res?.settings) setSettings(res.settings)
+      } catch {
+        res = await applyDirectMarket(true)
+      }
       toast.success('Shop rates synced with live market')
     } catch (e) {
       toast.error(e.message)

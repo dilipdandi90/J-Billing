@@ -24,19 +24,19 @@ public class BillingSettings {
     private User user;
 
     // ---- Today's metal rates (per gram) ----
-    private BigDecimal gold24Rate = new BigDecimal("7800");
-    private BigDecimal gold22Rate = new BigDecimal("7150");
-    private BigDecimal gold18Rate = new BigDecimal("5850");
-    private BigDecimal gold14Rate = new BigDecimal("4550");
-    private BigDecimal silverRate = new BigDecimal("95");
+    private BigDecimal gold24Rate = new BigDecimal("12800");
+    private BigDecimal gold22Rate = new BigDecimal("11725");
+    private BigDecimal gold18Rate = new BigDecimal("9600");
+    private BigDecimal gold14Rate = new BigDecimal("7488");
+    private BigDecimal silverRate = new BigDecimal("150");
     private BigDecimal platinumRate = new BigDecimal("3200");
-    private LocalDateTime ratesUpdatedAt = LocalDateTime.now();
+    private LocalDateTime ratesUpdatedAt;
     /** Automatically update shop rates from live market gold rate on schedule. */
     private Boolean autoSyncRates = true;
     /** Shop billing rate update interval in minutes (default 60 = 1 hour). */
     private Integer rateUpdateIntervalMinutes = 60;
-    /** Optional % adjustment (import duty / local bullion spread) added to live spot price. */
-    private BigDecimal marketPremiumPercent = BigDecimal.ZERO;
+    /** Default India domestic market adjustment (%) over international USD spot (duty + local bullion spread). */
+    private BigDecimal marketPremiumPercent = new BigDecimal("17");
 
     // ---- Tax ----
     private boolean gstEnabled = true;

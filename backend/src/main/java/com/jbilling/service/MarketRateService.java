@@ -74,7 +74,7 @@ public class MarketRateService {
     }
 
     /** Runs every 1 minute: refreshes the live market cache and updates any shops whose 1-hour interval elapsed. */
-    @Scheduled(fixedRate = 60_000, initialDelay = 5_000)
+    @Scheduled(fixedRate = 60_000, initialDelay = 1_000)
     public void scheduledMinuteTick() {
         if (!schedulingEnabled) return;
         MarketSnapshot snap = getLiveMarketSnapshot(true);
@@ -172,7 +172,7 @@ public class MarketRateService {
         LocalDateTime nextUpdateAt = autoSync ? updatedAt.plusMinutes(intervalMin) : null;
         long secLeft = nextUpdateAt != null ? Math.max(0L, ChronoUnit.SECONDS.between(now, nextUpdateAt)) : 0L;
 
-        BigDecimal premiumPct = s.getMarketPremiumPercent() == null ? BigDecimal.ZERO : s.getMarketPremiumPercent();
+        BigDecimal premiumPct = s.getMarketPremiumPercent() == null ? new BigDecimal("17") : s.getMarketPremiumPercent();
         BigDecimal marketGold24 = snap != null && snap.gold24PerGram() != null
                 ? applyPremium(snap.gold24PerGram(), premiumPct).setScale(0, RoundingMode.HALF_UP)
                 : null;
@@ -216,10 +216,24 @@ public class MarketRateService {
         return out;
     }
 
+    private static final BigDecimal DEFAULT_OLD_24K = new BigDecimal("7800");
+    private static final BigDecimal DEFAULT_OLD_22K = new BigDecimal("7150");
+    private static final BigDecimal DEFAULT_BASE_24K = new BigDecimal("12800");
+
     static boolean isDueForSync(BillingSettings s, LocalDateTime now) {
         if (Boolean.FALSE.equals(s.getAutoSyncRates())) return false;
-        int intervalMin = intervalMinutes(s);
         if (s.getRatesUpdatedAt() == null) return true;
+        // Replace initial placeholder defaults immediately on first live sync
+        if (s.getGold24Rate() != null && s.getGold22Rate() != null
+                && s.getGold24Rate().compareTo(DEFAULT_OLD_24K) == 0
+                && s.getGold22Rate().compareTo(DEFAULT_OLD_22K) == 0) {
+            return true;
+        }
+        if (s.getGold24Rate() != null && s.getGold24Rate().compareTo(DEFAULT_BASE_24K) == 0
+                && s.getRatesUpdatedAt().isAfter(now.minusMinutes(1))) {
+            return true;
+        }
+        int intervalMin = intervalMinutes(s);
         return !s.getRatesUpdatedAt().plusMinutes(intervalMin).isAfter(now);
     }
 
@@ -230,7 +244,7 @@ public class MarketRateService {
     }
 
     private void applySnapshotToShop(BillingSettings s, MarketSnapshot snap, LocalDateTime now) {
-        BigDecimal premiumPct = s.getMarketPremiumPercent() == null ? BigDecimal.ZERO : s.getMarketPremiumPercent();
+        BigDecimal premiumPct = s.getMarketPremiumPercent() == null ? new BigDecimal("17") : s.getMarketPremiumPercent();
         BigDecimal g24 = applyPremium(snap.gold24PerGram(), premiumPct).setScale(0, RoundingMode.HALF_UP);
         ShopService.applyGold24Rates(s, g24);
         if (snap.silverPerGram() != null) {

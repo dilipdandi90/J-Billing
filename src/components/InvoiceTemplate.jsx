@@ -267,11 +267,18 @@ const InvoiceTemplate = forwardRef(function InvoiceTemplate({ invoice: inv, prof
             <div style={{ flex: 1, fontSize: 9.5, color: '#615848', whiteSpace: 'pre-line', lineHeight: 1.55 }}>
               {settings.termsAndConditions && <><b style={{ color: '#1a1712' }}>Terms &amp; Conditions</b>{'\n'}{settings.termsAndConditions}</>}
             </div>
-            {settings.showSignature && (
-              <div style={{ textAlign: 'center', minWidth: 180 }}>
-                {profile.signature ? <img src={profile.signature} alt="" style={{ height: 48, objectFit: 'contain' }} /> : <div style={{ height: 48 }} />}
+            {(settings.showSignature !== false || inv.ownerSignature || profile.signature) && (
+              <div style={{ textAlign: 'center', minWidth: 165 }}>
+                {(inv.ownerSignature || profile.signature) ? <img src={inv.ownerSignature || profile.signature} alt="" style={{ height: 48, objectFit: 'contain', margin: '0 auto', display: 'block' }} /> : <div style={{ height: 48 }} />}
                 <div style={{ borderTop: '1px solid #1a1712', paddingTop: 4, fontSize: 10.5, fontWeight: 700 }}>For {profile.shopName || 'Shop'}</div>
-                <div style={{ fontSize: 9, color: '#7a6f5b' }}>Authorised Signatory</div>
+                <div style={{ fontSize: 9, color: '#7a6f5b' }}>Owner / Authorised Signatory</div>
+              </div>
+            )}
+            {(settings.showCustomerSignature !== false || inv.customerSignature) && (
+              <div style={{ textAlign: 'center', minWidth: 165 }}>
+                {inv.customerSignature ? <img src={inv.customerSignature} alt="" style={{ height: 48, objectFit: 'contain', margin: '0 auto', display: 'block' }} /> : <div style={{ height: 48 }} />}
+                <div style={{ borderTop: '1px solid #1a1712', paddingTop: 4, fontSize: 10.5, fontWeight: 700 }}>Customer Signature</div>
+                <div style={{ fontSize: 9, color: '#7a6f5b' }}>{inv.customerName}</div>
               </div>
             )}
           </div>
