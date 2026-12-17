@@ -31,6 +31,12 @@ public class BillingSettings {
     private BigDecimal silverRate = new BigDecimal("95");
     private BigDecimal platinumRate = new BigDecimal("3200");
     private LocalDateTime ratesUpdatedAt = LocalDateTime.now();
+    /** Automatically update shop rates from live market gold rate on schedule. */
+    private Boolean autoSyncRates = true;
+    /** Shop billing rate update interval in minutes (default 60 = 1 hour). */
+    private Integer rateUpdateIntervalMinutes = 60;
+    /** Optional % adjustment (import duty / local bullion spread) added to live spot price. */
+    private BigDecimal marketPremiumPercent = BigDecimal.ZERO;
 
     // ---- Tax ----
     private boolean gstEnabled = true;

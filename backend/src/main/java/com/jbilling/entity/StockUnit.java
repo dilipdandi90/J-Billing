@@ -57,6 +57,11 @@ public class StockUnit {
     @Column(precision = 12, scale = 3)
     private BigDecimal netWeight = BigDecimal.ZERO;
 
+    @Column(length = 16)
+    private String makingType;
+    private BigDecimal makingValue;
+    private BigDecimal stoneCharges;
+
     /** IN_STOCK, SOLD, REMOVED */
     @Column(nullable = false, length = 16)
     private String status = "IN_STOCK";

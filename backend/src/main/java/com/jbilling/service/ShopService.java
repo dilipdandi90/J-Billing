@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.Map;
 
@@ -79,6 +80,17 @@ public class ShopService {
         if (s.getNextInvoiceNumber() == null || s.getNextInvoiceNumber() < 1) {
             s.setNextInvoiceNumber(1L);
         }
+        if (s.getAutoSyncRates() == null) s.setAutoSyncRates(true);
+        if (s.getRateUpdateIntervalMinutes() == null || s.getRateUpdateIntervalMinutes() < 1) {
+            s.setRateUpdateIntervalMinutes(60);
+        } else if (s.getRateUpdateIntervalMinutes() > 1440) {
+            s.setRateUpdateIntervalMinutes(1440);
+        }
+        if (s.getMarketPremiumPercent() == null) s.setMarketPremiumPercent(BigDecimal.ZERO);
+        if (s.getGold24Rate() != null && s.getGold24Rate().signum() > 0
+                && (s.getGold22Rate() == null || s.getGold22Rate().signum() <= 0)) {
+            applyGold24Rates(s, s.getGold24Rate());
+        }
         s.setRatesUpdatedAt(LocalDateTime.now());
         return s;
     }
@@ -100,18 +112,69 @@ public class ShopService {
         return cleaned;
     }
 
-    /** Quick update of today's metal rates from the dashboard. */
+    /** Quick update of today's metal rates from the dashboard; auto-derives 22K/18K/14K from 24K when requested or omitted. */
     @Transactional
-    public BillingSettings updateRates(Long userId, Map<String, BigDecimal> rates) {
+    public BillingSettings updateRates(Long userId, Map<String, Object> rates) {
         BillingSettings s = settings(userId);
-        if (rates.get("gold24Rate") != null) s.setGold24Rate(rates.get("gold24Rate"));
-        if (rates.get("gold22Rate") != null) s.setGold22Rate(rates.get("gold22Rate"));
-        if (rates.get("gold18Rate") != null) s.setGold18Rate(rates.get("gold18Rate"));
-        if (rates.get("gold14Rate") != null) s.setGold14Rate(rates.get("gold14Rate"));
-        if (rates.get("silverRate") != null) s.setSilverRate(rates.get("silverRate"));
-        if (rates.get("platinumRate") != null) s.setPlatinumRate(rates.get("platinumRate"));
+        BigDecimal g24 = dec(rates.get("gold24Rate"));
+        BigDecimal g22 = dec(rates.get("gold22Rate"));
+        BigDecimal g18 = dec(rates.get("gold18Rate"));
+        BigDecimal g14 = dec(rates.get("gold14Rate"));
+        boolean autoCalc = Boolean.TRUE.equals(rates.get("autoCalculateGold"));
+
+        if (g24 != null) {
+            s.setGold24Rate(g24);
+            if (autoCalc || g22 == null) g22 = deriveGoldRate(g24, "0.916");
+            if (autoCalc || g18 == null) g18 = deriveGoldRate(g24, "0.750");
+            if (autoCalc || g14 == null) g14 = deriveGoldRate(g24, "0.585");
+        }
+        if (g22 != null) s.setGold22Rate(g22);
+        if (g18 != null) s.setGold18Rate(g18);
+        if (g14 != null) s.setGold14Rate(g14);
+
+        BigDecimal silver = dec(rates.get("silverRate"));
+        BigDecimal platinum = dec(rates.get("platinumRate"));
+        BigDecimal premium = dec(rates.get("marketPremiumPercent"));
+        if (silver != null) s.setSilverRate(silver);
+        if (platinum != null) s.setPlatinumRate(platinum);
+        if (premium != null) s.setMarketPremiumPercent(premium);
+
+        if (rates.containsKey("autoSyncRates") && rates.get("autoSyncRates") instanceof Boolean b) {
+            s.setAutoSyncRates(b);
+        }
+        BigDecimal interval = dec(rates.get("rateUpdateIntervalMinutes"));
+        if (interval != null) {
+            int mins = Math.max(1, Math.min(interval.intValue(), 1440));
+            s.setRateUpdateIntervalMinutes(mins);
+        }
+
         s.setRatesUpdatedAt(LocalDateTime.now());
         return s;
+    }
+
+    public static BigDecimal deriveGoldRate(BigDecimal gold24, String ratio) {
+        if (gold24 == null) return BigDecimal.ZERO;
+        return gold24.multiply(new BigDecimal(ratio)).setScale(0, RoundingMode.HALF_UP);
+    }
+
+    public static void applyGold24Rates(BillingSettings s, BigDecimal gold24) {
+        s.setGold24Rate(gold24);
+        s.setGold22Rate(deriveGoldRate(gold24, "0.916"));
+        s.setGold18Rate(deriveGoldRate(gold24, "0.750"));
+        s.setGold14Rate(deriveGoldRate(gold24, "0.585"));
+    }
+
+    private static BigDecimal dec(Object v) {
+        if (v == null) return null;
+        if (v instanceof BigDecimal bd) return bd;
+        if (v instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
+        String s = String.valueOf(v).trim();
+        if (s.isEmpty()) return null;
+        try {
+            return new BigDecimal(s);
+        } catch (NumberFormatException e) {
+            throw ApiException.bad("Invalid number: " + s);
+        }
     }
 
     public User user(Long userId) {

@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  ArrowUpRight, CalendarDays, Coins, FilePlus2, IndianRupee, Pencil, ReceiptText, TrendingUp, Users, Wallet, AlertCircle,
+  ArrowUpRight, CalendarDays, Coins, FilePlus2, IndianRupee, Pencil, ReceiptText, RefreshCw, TrendingUp, Users, Wallet, AlertCircle,
 } from 'lucide-react'
 import { api } from '../lib/api'
+import { deriveGoldRates, formatCountdown } from '../lib/calc'
 import { fmtDate, fmtDateTime, money, money0, num } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { Badge, Button, Card, EmptyState, Input, Modal, PageLoader, SectionTitle } from '../components/ui'
+import { Badge, Button, Card, EmptyState, Input, Modal, PageLoader, SectionTitle, Segmented, Toggle } from '../components/ui'
 
 function greeting() {
   const h = new Date().getHours()
@@ -71,21 +72,86 @@ function SalesChart({ data }) {
 }
 
 /** Mounted only while open, so the form starts from the latest rates each time. */
-function RatesModal({ onClose }) {
+function RatesModal({ onClose, live, onSynced }) {
   const open = true
   const { settings, setSettings } = useAuth()
   const toast = useToast()
   const [form, setForm] = useState(() => ({
     gold24Rate: settings?.gold24Rate, gold22Rate: settings?.gold22Rate, gold18Rate: settings?.gold18Rate,
     gold14Rate: settings?.gold14Rate, silverRate: settings?.silverRate, platinumRate: settings?.platinumRate,
+    autoSyncRates: settings?.autoSyncRates !== false,
+    rateUpdateIntervalMinutes: String(settings?.rateUpdateIntervalMinutes ?? 60),
+    marketPremiumPercent: settings?.marketPremiumPercent ?? 0,
   }))
+  const [autoCalc, setAutoCalc] = useState(true)
+  const [syncing, setSyncing] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  const changeField = (k, val) => {
+    if (k === 'gold24Rate' && autoCalc) {
+      const d = deriveGoldRates(val)
+      setForm((p) => ({
+        ...p,
+        gold24Rate: val,
+        gold22Rate: val === '' ? '' : d.gold22Rate,
+        gold18Rate: val === '' ? '' : d.gold18Rate,
+        gold14Rate: val === '' ? '' : d.gold14Rate,
+      }))
+      return
+    }
+    setForm((p) => ({ ...p, [k]: val }))
+  }
+
+  const toggleAutoCalc = (on) => {
+    setAutoCalc(on)
+    if (on && num(form.gold24Rate) > 0) {
+      const d = deriveGoldRates(form.gold24Rate)
+      setForm((p) => ({ ...p, ...d }))
+    }
+  }
+
+  const syncNow = async () => {
+    setSyncing(true)
+    try {
+      const res = await api.post('/rates/sync-now', {})
+      onSynced?.(res)
+      if (res?.settings) {
+        setSettings(res.settings)
+        setForm((p) => ({
+          ...p,
+          gold24Rate: res.settings.gold24Rate,
+          gold22Rate: res.settings.gold22Rate,
+          gold18Rate: res.settings.gold18Rate,
+          gold14Rate: res.settings.gold14Rate,
+          silverRate: res.settings.silverRate,
+        }))
+      }
+      toast.success('Live market rates applied')
+    } catch (e) {
+      toast.error(e.message)
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   const save = async () => {
     setSaving(true)
     try {
-      const s = await api.patch('/settings/rates', Object.fromEntries(Object.entries(form).map(([k, v]) => [k, num(v)])))
+      const body = {
+        gold24Rate: num(form.gold24Rate),
+        gold22Rate: num(form.gold22Rate),
+        gold18Rate: num(form.gold18Rate),
+        gold14Rate: num(form.gold14Rate),
+        silverRate: num(form.silverRate),
+        platinumRate: num(form.platinumRate),
+        autoCalculateGold: autoCalc,
+        autoSyncRates: !!form.autoSyncRates,
+        rateUpdateIntervalMinutes: Math.max(1, num(form.rateUpdateIntervalMinutes) || 60),
+        marketPremiumPercent: num(form.marketPremiumPercent),
+      }
+      const s = await api.patch('/settings/rates', body)
       setSettings(s)
+      onSynced?.()
       toast.success("Today's rates updated")
       onClose()
     } catch (e) {
@@ -102,26 +168,88 @@ function RatesModal({ onClose }) {
   return (
     <Modal open={open} onClose={onClose} title="Update Today's Rates"
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button loading={saving} onClick={save}>Save Rates</Button></>}>
-      <p className="mb-4 text-sm text-ink-500">These rates are filled in automatically when you add items to a new bill.</p>
+      {live?.market?.gold24Rate && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-gold-200 bg-gold-50 p-3.5">
+          <div>
+            <div className="text-sm font-bold text-ink-900">Actual Live 24K: {money0(live.market.gold24Rate)}/g</div>
+            <div className="text-xs text-ink-500">
+              22K {money0(live.market.gold22Rate)} · 18K {money0(live.market.gold18Rate)} · Refreshes every 1m
+            </div>
+          </div>
+          <Button size="sm" icon={RefreshCw} loading={syncing} onClick={syncNow}>Use Live</Button>
+        </div>
+      )}
+      <div className="mb-4">
+        <Toggle checked={autoCalc} onChange={toggleAutoCalc} label="Auto-calculate 22K / 18K / 14K from 24K" description="Entering 24K rate updates 22K (916), 18K & 14K automatically" />
+      </div>
       <div className="grid grid-cols-2 gap-4">
         {fields.map(([k, l]) => (
-          <Input key={k} label={l} type="number" step="0.01" prefix="₹" suffix="/g" value={form[k] ?? ''} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+          <Input key={k} label={l} type="number" step="0.01" prefix="₹" suffix="/g" value={form[k] ?? ''} onChange={(e) => changeField(k, e.target.value)} />
         ))}
+      </div>
+      <div className="mt-4 space-y-3 border-t border-ink-100 pt-4">
+        <Toggle checked={!!form.autoSyncRates} onChange={(v) => setForm((p) => ({ ...p, autoSyncRates: v }))} label="Auto-update shop rates from live market" description="Market refreshes every 1 min · shop updates on schedule" />
+        {form.autoSyncRates && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <span className="field-label">Update schedule</span>
+              <Segmented className="w-full" value={String(form.rateUpdateIntervalMinutes || '60')} onChange={(v) => setForm((p) => ({ ...p, rateUpdateIntervalMinutes: v }))}
+                options={[{ value: '60', label: 'Every 1 hr' }, { value: '15', label: '15 min' }, { value: '1', label: '1 min' }]} />
+            </div>
+            <Input label="Local spread / duty (%)" type="number" step="0.1" suffix="%" value={form.marketPremiumPercent ?? 0} onChange={(e) => setForm((p) => ({ ...p, marketPremiumPercent: e.target.value }))} />
+          </div>
+        )}
       </div>
     </Modal>
   )
 }
 
 export default function Dashboard() {
-  const { user, profile, settings, profileComplete } = useAuth()
+  const { user, profile, settings, setSettings, profileComplete } = useAuth()
+  const toast = useToast()
   const navigate = useNavigate()
   const [data, setData] = useState(null)
+  const [live, setLive] = useState(null)
+  const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState('')
   const [ratesOpen, setRatesOpen] = useState(false)
 
+  const loadLive = useCallback(async () => {
+    try {
+      const res = await api.get('/rates/live')
+      setLive(res)
+      if (res?.settings) setSettings(res.settings)
+    } catch { /* ignore */ }
+  }, [setSettings])
+
   useEffect(() => {
-    api.get('/dashboard').then(setData).catch((e) => setError(e.message))
-  }, [])
+    let alive = true
+    api.get('/dashboard').then((d) => { if (alive) setData(d) }).catch((e) => { if (alive) setError(e.message) })
+    const refreshLive = () => {
+      api.get('/rates/live').then((res) => {
+        if (!alive) return
+        setLive(res)
+        if (res?.settings) setSettings(res.settings)
+      }).catch(() => {})
+    }
+    refreshLive()
+    const id = setInterval(refreshLive, 60_000)
+    return () => { alive = false; clearInterval(id) }
+  }, [setSettings])
+
+  const syncNow = async () => {
+    setSyncing(true)
+    try {
+      const res = await api.post('/rates/sync-now', {})
+      setLive(res)
+      if (res?.settings) setSettings(res.settings)
+      toast.success('Shop rates synced with live market')
+    } catch (e) {
+      toast.error(e.message)
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   if (error) return <EmptyState icon={AlertCircle} title="Couldn't load dashboard" text={error} />
   if (!data) return <PageLoader />
@@ -166,7 +294,23 @@ export default function Dashboard() {
             </div>
           ))}
         </div>
-        {settings?.ratesUpdatedAt && <p className="relative mt-3 text-xs text-white/30">Rates last updated {fmtDateTime(settings.ratesUpdatedAt)}</p>}
+        <div className="relative mt-3 flex flex-wrap items-center justify-between gap-3">
+          {settings?.ratesUpdatedAt && <p className="text-xs text-white/40">Rates updated {fmtDateTime(settings.ratesUpdatedAt)}</p>}
+          {live?.market?.gold24Rate && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gold-500/25 bg-white/5 px-3 py-1.5 text-xs">
+              <span className="inline-block size-2 rounded-full bg-emerald-400" />
+              <span className="text-white/80">
+                Actual live 24K: <b className="text-gold-200">{money0(live.market.gold24Rate)}/g</b>
+              </span>
+              <span className="text-white/45">
+                · Refreshes every 1m{live.shop?.autoSyncRates ? ` · Next shop update in ${formatCountdown(live.shop.secondsUntilNextUpdate)}` : ' · Auto-sync off'}
+              </span>
+              <button type="button" onClick={syncNow} disabled={syncing} className="font-semibold text-gold-300 hover:underline disabled:opacity-50">
+                {syncing ? 'Syncing…' : 'Sync now'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {!profileComplete && (
@@ -224,7 +368,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {ratesOpen && <RatesModal onClose={() => setRatesOpen(false)} />}
+      {ratesOpen && <RatesModal onClose={() => setRatesOpen(false)} live={live} onSynced={loadLive} />}
     </div>
   )
 }

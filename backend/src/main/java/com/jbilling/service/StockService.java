@@ -69,6 +69,7 @@ public class StockService {
 
     public record StockInput(String name, String metal, String purity, String huid, String serialPrefix,
                              Integer pieces, BigDecimal weight, BigDecimal unitWeight, BigDecimal stoneWeight,
+                             String makingType, BigDecimal makingValue, BigDecimal stoneCharges,
                              BigDecimal lowStockWeight, String notes) {
     }
 
@@ -76,12 +77,14 @@ public class StockService {
                               BigDecimal stoneWeight, String huid, List<Long> unitIds, String note) {
     }
 
-    public record UnitInput(BigDecimal grossWeight, BigDecimal stoneWeight, String huid, String notes) {
+    public record UnitInput(BigDecimal grossWeight, BigDecimal stoneWeight, String huid,
+                            String makingType, BigDecimal makingValue, BigDecimal stoneCharges, String notes) {
     }
 
     public record UnitView(Long id, Long stockItemId, String itemName, String metal, String purity,
                            String serialPrefix, String serialNumber, String huid,
                            BigDecimal grossWeight, BigDecimal stoneWeight, BigDecimal netWeight,
+                           String makingType, BigDecimal makingValue, BigDecimal stoneCharges,
                            String status, Long invoiceId, String invoiceNumber, String customerName,
                            LocalDateTime soldAt, String notes, LocalDateTime createdAt) {
         static UnitView of(StockUnit u, StockItem s) {
@@ -89,6 +92,9 @@ public class StockService {
                     u.getId(), s.getId(), s.getName(), s.getMetal(), s.getPurity(),
                     u.getSerialPrefix(), u.getSerialNumber(), u.getHuid(),
                     u.getGrossWeight(), u.getStoneWeight(), u.getNetWeight(),
+                    u.getMakingType() != null ? u.getMakingType() : s.getMakingType(),
+                    u.getMakingValue() != null ? u.getMakingValue() : s.getMakingValue(),
+                    u.getStoneCharges() != null ? u.getStoneCharges() : s.getStoneCharges(),
                     u.getStatus(), u.getInvoiceId(), u.getInvoiceNumber(), u.getCustomerName(),
                     u.getSoldAt(), u.getNotes(), u.getCreatedAt()
             );
@@ -398,6 +404,9 @@ public class StockService {
         u.setStoneWeight(newStone);
         u.setNetWeight(w(newGross.subtract(newStone).max(BigDecimal.ZERO)));
         u.setHuid(in.huid() == null || in.huid().isBlank() ? null : in.huid().trim().toUpperCase());
+        u.setMakingType(in.makingType() == null || in.makingType().isBlank() ? null : in.makingType().trim().toUpperCase());
+        u.setMakingValue(in.makingValue() != null && in.makingValue().signum() >= 0 ? in.makingValue() : null);
+        u.setStoneCharges(in.stoneCharges() != null && in.stoneCharges().signum() >= 0 ? in.stoneCharges() : null);
         u.setNotes(in.notes() == null || in.notes().isBlank() ? null : in.notes().trim());
         u.setUpdatedAt(LocalDateTime.now());
 
@@ -627,6 +636,9 @@ public class StockService {
             u.setGrossWeight(gross);
             u.setStoneWeight(stone);
             u.setNetWeight(net);
+            u.setMakingType(s.getMakingType());
+            u.setMakingValue(s.getMakingValue());
+            u.setStoneCharges(s.getStoneCharges());
             u.setStatus("IN_STOCK");
             u.setNotes(cleanNote);
             u.setCreatedAt(now);
@@ -691,6 +703,9 @@ public class StockService {
         s.setMetal(metal);
         s.setPurity(in.purity() == null || in.purity().isBlank() ? ("GOLD".equals(metal) ? "22K" : "999") : in.purity().trim());
         s.setHuid(in.huid() == null || in.huid().isBlank() ? null : in.huid().trim().toUpperCase());
+        s.setMakingType(in.makingType() == null || in.makingType().isBlank() ? null : in.makingType().trim().toUpperCase());
+        s.setMakingValue(in.makingValue() != null && in.makingValue().signum() >= 0 ? in.makingValue() : null);
+        s.setStoneCharges(in.stoneCharges() != null && in.stoneCharges().signum() >= 0 ? in.stoneCharges() : null);
         s.setLowStockWeight(w(in.lowStockWeight()).max(BigDecimal.ZERO));
         s.setNotes(in.notes());
     }

@@ -40,6 +40,12 @@ public class StockItem {
     @Column(precision = 12, scale = 3)
     private BigDecimal lowStockWeight = BigDecimal.ZERO;
 
+    /** Optional tag making charge & stone charge copied into bills when picked. */
+    @Column(length = 16)
+    private String makingType;   // PERCENT, PER_GRAM, FIXED (null = shop default)
+    private BigDecimal makingValue;
+    private BigDecimal stoneCharges;
+
     @Column(length = 500)
     private String notes;
 

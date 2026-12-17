@@ -44,6 +44,25 @@ export const defaultPurity = (settings, metal) => (metal === 'GOLD' ? '22K' : pu
 export const isEmptyItem = (it) =>
   num(it.grossWeight) <= 0 && num(it.stoneCharges) <= 0 && !(it.makingType === 'FIXED' && num(it.makingValue) > 0)
 
+/** Derive 22K (916), 18K (750), and 14K (585) per-gram gold rates from a 24K rate. */
+export function deriveGoldRates(gold24) {
+  const g = num(gold24)
+  if (g <= 0) return { gold22Rate: 0, gold18Rate: 0, gold14Rate: 0 }
+  return {
+    gold22Rate: Math.round(g * 0.916),
+    gold18Rate: Math.round(g * 0.75),
+    gold14Rate: Math.round(g * 0.585),
+  }
+}
+
+export function formatCountdown(seconds) {
+  const s = Math.max(0, Math.floor(num(seconds)))
+  if (s < 60) return '<1m'
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`
+}
+
 /** Rate per gram for a metal + purity from today's rates in settings. */
 export function rateFor(settings, metal, purity) {
   if (!settings) return 0

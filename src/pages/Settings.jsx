@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Coins, FileText, Gem, Hammer, LayoutTemplate, Percent, Plus, Save, ScrollText, Check, X } from 'lucide-react'
 import { api } from '../lib/api'
-import { calcBill, getItemTypes, MAKING_TYPES, purityOptions } from '../lib/calc'
+import { calcBill, deriveGoldRates, getItemTypes, MAKING_TYPES, purityOptions } from '../lib/calc'
 import { num, todayISO } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -77,6 +77,7 @@ function SettingsForm() {
   const [params] = useSearchParams()
   const setup = params.get('setup') === '1'
   const [s, setS] = useState(() => ({ ...settings }))
+  const [autoCalc, setAutoCalc] = useState(true)
   const [saving, setSaving] = useState(false)
 
   // Jump to a section, e.g. /settings#rates from the sidebar rate card
@@ -86,13 +87,27 @@ function SettingsForm() {
 
   const preview = useMemo(() => sampleInvoice(s), [s])
 
-  const set = (k) => (e) => setS({ ...s, [k]: e.target.value })
-  const val = (k, v) => setS({ ...s, [k]: v })
+  const set = (k) => (e) => {
+    const v = e.target.value
+    if (k === 'gold24Rate' && autoCalc) {
+      const d = deriveGoldRates(v)
+      setS((p) => ({
+        ...p,
+        gold24Rate: v,
+        gold22Rate: v === '' ? '' : d.gold22Rate,
+        gold18Rate: v === '' ? '' : d.gold18Rate,
+        gold14Rate: v === '' ? '' : d.gold14Rate,
+      }))
+      return
+    }
+    setS((p) => ({ ...p, [k]: v }))
+  }
+  const val = (k, v) => setS((p) => ({ ...p, [k]: v }))
 
   const save = async () => {
     setSaving(true)
     try {
-      const numeric = ['gold24Rate', 'gold22Rate', 'gold18Rate', 'gold14Rate', 'silverRate', 'platinumRate', 'gstPercent', 'defaultGoldMaking', 'defaultSilverMaking', 'defaultHallmarkCharge', 'nextInvoiceNumber']
+      const numeric = ['gold24Rate', 'gold22Rate', 'gold18Rate', 'gold14Rate', 'silverRate', 'platinumRate', 'marketPremiumPercent', 'rateUpdateIntervalMinutes', 'gstPercent', 'defaultGoldMaking', 'defaultSilverMaking', 'defaultHallmarkCharge', 'nextInvoiceNumber']
       const body = { ...s }
       numeric.forEach((k) => { body[k] = num(body[k]) })
       const saved = await api.put('/settings', body)
@@ -125,16 +140,31 @@ function SettingsForm() {
         <div className="space-y-6">
           {/* Rates */}
           <Card id="rates" className="scroll-mt-6 p-6">
-            <SectionTitle icon={Coins} title="Today's Metal Rates" subtitle="Per gram · auto-filled when adding items" />
+            <SectionTitle icon={Coins} title="Today's Metal Rates" subtitle="Per gram · typing 24K automatically calculates 22K, 18K & 14K" />
+            <div className="mb-4">
+              <Toggle checked={autoCalc} onChange={(on) => {
+                setAutoCalc(on)
+                if (on && num(s.gold24Rate) > 0) setS((p) => ({ ...p, ...deriveGoldRates(s.gold24Rate) }))
+              }} label="Auto-calculate 22K / 18K / 14K from 24K" description="Updates 22K (916), 18K (750), and 14K (585) live whenever 24K changes" />
+            </div>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
               {[['gold24Rate', 'Gold 24K (999)'], ['gold22Rate', 'Gold 22K (916)'], ['gold18Rate', 'Gold 18K (750)'], ['gold14Rate', 'Gold 14K (585)'], ['silverRate', 'Silver (999)'], ['platinumRate', 'Platinum']].map(([k, l]) => (
                 <Input key={k} label={l} type="number" step="0.01" prefix="₹" suffix="/g" value={s[k] ?? ''} onChange={set(k)} />
               ))}
             </div>
-            <button type="button" className="mt-3 text-xs font-semibold text-gold-700 hover:underline"
-              onClick={() => { const g24 = num(s.gold24Rate); setS({ ...s, gold22Rate: Math.round(g24 * 0.916), gold18Rate: Math.round(g24 * 0.75), gold14Rate: Math.round(g24 * 0.585) }) }}>
-              Auto-calculate 22K / 18K / 14K from 24K rate
-            </button>
+            <div className="mt-5 space-y-4 border-t border-ink-100 pt-4">
+              <Toggle checked={s.autoSyncRates !== false} onChange={(v) => val('autoSyncRates', v)} label="Auto-update from live market gold rate" description="Live market refreshes every 1 minute · shop billing rates sync on schedule" />
+              {s.autoSyncRates !== false && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <span className="field-label">Update schedule</span>
+                    <Segmented className="w-full" value={String(s.rateUpdateIntervalMinutes || '60')} onChange={(v) => val('rateUpdateIntervalMinutes', num(v))}
+                      options={[{ value: '60', label: 'Every 1 hr' }, { value: '15', label: '15 min' }, { value: '1', label: '1 min' }]} />
+                  </div>
+                  <Input label="Local market adjustment (%)" type="number" step="0.1" suffix="%" value={s.marketPremiumPercent ?? 0} onChange={set('marketPremiumPercent')} hint="Optional spread / duty added to international spot price." />
+                </div>
+              )}
+            </div>
           </Card>
 
           {/* GST */}

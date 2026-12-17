@@ -56,6 +56,7 @@ class StockSerialIntegrationTest {
         StockItem ring = stock.create(u.getId(), new StockService.StockInput(
                 "Ring", "GOLD", "22K", null, null,
                 100, null, new BigDecimal("4.500"), BigDecimal.ZERO,
+                null, null, null,
                 new BigDecimal("20"), "Counter tray 1"
         ));
 
@@ -73,6 +74,7 @@ class StockSerialIntegrationTest {
         StockItem gentsRing = stock.create(u.getId(), new StockService.StockInput(
                 "18K Gents Ring", "GOLD", "18K", null, "RNG",
                 5, new BigDecimal("30.000"), null, BigDecimal.ZERO,
+                null, null, null,
                 BigDecimal.ZERO, null
         ));
         List<StockService.UnitView> gentsUnits = stock.listUnits(u.getId(), gentsRing.getId(), "IN_STOCK", null);
@@ -83,7 +85,7 @@ class StockSerialIntegrationTest {
         StockService.UnitView unit42 = units.get(41); // RNG-0042
         assertEquals("RNG-0042", unit42.serialNumber());
         StockService.UnitView updated42 = stock.updateUnit(u.getId(), unit42.id(),
-                new StockService.UnitInput(new BigDecimal("4.650"), new BigDecimal("0.150"), "AB12CD", "Size 14"));
+                new StockService.UnitInput(new BigDecimal("4.650"), new BigDecimal("0.150"), "AB12CD", null, null, null, "Size 14"));
         assertEquals("AB12CD", updated42.huid());
         assertEquals(0, new BigDecimal("4.500").compareTo(updated42.netWeight()));
         assertEquals(0, new BigDecimal("450.150").compareTo(stockItems.findById(ring.getId()).orElseThrow().getWeight()));
