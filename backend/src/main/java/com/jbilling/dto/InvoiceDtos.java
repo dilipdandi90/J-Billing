@@ -35,7 +35,9 @@ public final class InvoiceDtos {
             BigDecimal makingValue,
             BigDecimal stoneCharges,
             BigDecimal hallmarkCharges,
-            Long stockItemId) {
+            Long stockItemId,
+            Long stockUnitId,
+            String serialNumber) {
     }
 
     public record ExchangeInput(

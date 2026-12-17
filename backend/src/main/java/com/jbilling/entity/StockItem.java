@@ -28,8 +28,11 @@ public class StockItem {
     private String metal;   // GOLD or SILVER
     private String purity;  // 24K, 22K, 999, 925 ...
     private String huid;
+    @Column(length = 16)
+    private String serialPrefix;
 
     private Integer pieces = 0;
+    private Integer soldPieces = 0;
     @Column(precision = 12, scale = 3)
     private BigDecimal weight = BigDecimal.ZERO;        // grams in stock (gross)
 

@@ -149,7 +149,7 @@ const InvoiceTemplate = forwardRef(function InvoiceTemplate({ invoice: inv, prof
                   <td style={{ ...td, ...left }}>
                     <div style={{ fontWeight: 700 }}>{it.description}{it.pieces > 1 ? ` × ${it.pieces}` : ''}</div>
                     <div style={{ fontSize: 9.5, color: '#7a6f5b' }}>
-                      {METAL_LABEL[it.metal]}{num(it.stoneWeight) > 0 ? ` · Stone ${num(it.stoneWeight).toFixed(3)}g` : ''}
+                      {METAL_LABEL[it.metal]}{it.serialNumber ? ` · S/N ${it.serialNumber}` : ''}{num(it.stoneWeight) > 0 ? ` · Stone ${num(it.stoneWeight).toFixed(3)}g` : ''}
                       {settings.showHuid && it.huid ? ` · HUID ${it.huid}` : ''}
                     </div>
                   </td>

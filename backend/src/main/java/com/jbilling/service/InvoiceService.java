@@ -167,7 +167,9 @@ public class InvoiceService {
             it.setHsn(blankTo(in.hsn(), "SILVER".equals(it.getMetal()) ? s.getSilverHsn() : s.getGoldHsn()));
             it.setHuid(in.huid());
             it.setStockItemId(in.stockItemId());
-            it.setPieces(in.pieces() == null || in.pieces() < 1 ? 1 : in.pieces());
+            it.setStockUnitId(in.stockUnitId());
+            it.setSerialNumber(in.serialNumber());
+            it.setPieces(in.stockUnitId() != null ? 1 : (in.pieces() == null || in.pieces() < 1 ? 1 : in.pieces()));
 
             BigDecimal gross = weight(in.grossWeight());
             BigDecimal stone = weight(in.stoneWeight());

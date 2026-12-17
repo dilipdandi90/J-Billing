@@ -10,4 +10,6 @@ public interface StockItemRepository extends JpaRepository<StockItem, Long> {
     List<StockItem> findByUserIdOrderByMetalAscNameAsc(Long userId);
 
     Optional<StockItem> findByIdAndUserId(Long id, Long userId);
+
+    List<StockItem> findByPiecesGreaterThan(int pieces);
 }

@@ -46,4 +46,10 @@ public class InvoiceItem {
 
     /** Stock line this item was sold from (stock is reduced on save, restored on edit/delete). */
     private Long stockItemId;
+
+    /** Individual serialized stock unit sold on this line (e.g. RNG-0042). */
+    private Long stockUnitId;
+
+    @Column(length = 40)
+    private String serialNumber;
 }

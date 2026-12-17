@@ -186,10 +186,11 @@ export default function InvoiceEditor() {
       invoiceDate,
       items: valid.map((it) => ({
         description: it.description || `${it.purity} ${METALS.find((m) => m.value === it.metal)?.label} Item`,
-        metal: it.metal, purity: it.purity, huid: it.huid, pieces: num(it.pieces) || 1,
+        metal: it.metal, purity: it.purity, huid: it.huid, pieces: it.stockUnitId ? 1 : (num(it.pieces) || 1),
         grossWeight: num(it.grossWeight), stoneWeight: num(it.stoneWeight), netWeight: bill.rows[items.indexOf(it)]?.net ?? 0,
         rate: num(it.rate), makingType: it.makingType, makingValue: num(it.makingValue),
         stoneCharges: num(it.stoneCharges), hallmarkCharges: num(it.hallmarkCharges),
+        stockItemId: it.stockItemId || null, stockUnitId: it.stockUnitId || null, serialNumber: it.serialNumber || null,
       })),
       exchangeItems: exchangeOn ? exchange.filter((e) => num(e.weight) > 0).map((e) => ({ ...e, weight: num(e.weight), rate: num(e.rate), deductionPercent: num(e.deductionPercent) })) : [],
       discount: num(discount),
